@@ -1,0 +1,10 @@
+[env]
+PROJECT_NAME = "{{ config_root | basename }}"
+
+[settings]
+python.uv_venv_auto = true
+
+[tools]
+python = "3.14"
+"uv" = "0.11.11"
+"aqua:casey/just" = "1.50.0" # required:template

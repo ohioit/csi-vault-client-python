@@ -1,0 +1,115 @@
+{
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[json5]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
+    "editor.formatOnSave": true,
+    "editor.rulers": [80, 120, 160],
+    "rewrap.autoWrap.enabled": true
+  },
+  "[python]": {
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    },
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.rulers": [80]
+  },
+  "better-todo-tree.filtering.excludeGlobs": [
+    "**/.venv/**",
+    "**/__pycache__/**",
+    "**/.pytest_cache/**",
+    "**/.mypy_cache/**",
+    "**/.ruff_cache/**",
+    "**/.tox/**",
+    "**/.nox/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/*.egg-info/**",
+    "**/doc/*/**",
+    "**/*.md"
+  ],
+  "better-todo-tree.filtering.includeGlobs": [
+    "**/*.py",
+    "**/*.pyi",
+    "**/pyproject.toml",
+    "**/justfile",
+    "**/.github/**/*.yml",
+    "**/.github/**/*.yaml"
+  ],
+  "better-todo-tree.general.tags": [
+    "AUDIT",
+    "BUG",
+    "FIXME",
+    "HACK",
+    "TODO",
+    "SECURITY",
+    "TYPE",
+    "TEST",
+    "PERF",
+    "DEBT"
+  ],
+  "better-todo-tree.highlights.customHighlight": {
+    "AUDIT": {
+      "icon": "search"
+    },
+    "SECURITY": {
+      "icon": "shield"
+    },
+    "TEST": {
+      "icon": "beaker"
+    },
+    "TYPE": {
+      "icon": "$(symbol-key)"
+    }
+  },
+  "cSpell.words": [
+    "charliermarsh",
+    "davidanson",
+    "htmlcov",
+    "isort",
+    "justfile",
+    "mypy",
+    "ohioit",
+    "pycache",
+    "pyproject",
+    "pytest",
+    "renovaterc",
+    "venv"
+  ],
+  "editor.rulers": [80, 160],
+  "files.associations": {
+    "justfile": "plaintext"
+  },
+  // "ruff.lint.run": "onSave",
+  "files.trimFinalNewlines": true,
+  "git.autofetch": true,
+  "git.blame.editorDecoration.enabled": true,
+  "git.blame.editorDecoration.template": "${authorName} (${authorDateAgo}) ${subject}",
+  "git.confirmSync": false,
+  "markdown.extension.list.indentationSize": "inherit",
+  "markdown.extension.toc.levels": "1..6",
+  "mypy-type-checker.importStrategy": "fromEnvironment",
+  "python.analysis.typeCheckingMode": "basic",
+  "python.testing.pytestArgs": ["tests"],
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "ruff.nativeServer": "on",
+  "ruff.organizeImports": true,
+  "telemetry.feedback.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "vscode.env.isTelemetryEnabled": false,
+  "vsicons.dontShowNewVersionMessage": true,
+  "workbench.iconTheme": "vscode-icons"
+}

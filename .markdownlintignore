@@ -1,0 +1,3 @@
+# Ignore Just task files
+justfile
+**/justfile

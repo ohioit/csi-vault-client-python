@@ -1,0 +1,41 @@
+---
+actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/*.yml"
+
+devcontainer:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".devcontainer/**"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "*.md"
+          - "doc/**"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "pyproject.toml"
+          - "uv.lock"
+
+source:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/**"
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/**"
+
+tooling:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "justfile"
+          - ".mise.toml"
+          - ".editorconfig"
+          - ".gitignore"
+          - ".vscode/**"

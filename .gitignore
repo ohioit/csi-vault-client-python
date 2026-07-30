@@ -1,0 +1,27 @@
+# Temporary files
+*.retry
+# Python virtual environment
+venv/
+.venv/
+# Python caches and local tooling artifacts
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+# Packaging/build artifacts
+build/
+dist/
+*.egg-info/
+# Editor/IDE specific files
+*.swp
+*.swo
+*.pyc
+*.pyo
+*.idea/
+# Generated files
+docs/_build/
+.DS_Store
+.private/

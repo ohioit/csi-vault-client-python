@@ -1,0 +1,21 @@
+{
+  "recommendations": [
+    "blueglassblock.better-json5",
+    "charliermarsh.ruff",
+    "davidanson.vscode-markdownlint",
+    "dnut.rewrap-revived",
+    "editorconfig.editorconfig",
+    "esbenp.prettier-vscode",
+    "fanaticpythoner.better-todo-tree",
+    "ms-python.debugpy",
+    "ms-python.mypy-type-checker",
+    "ms-python.python",
+    "ms-python.vscode-python-envs",
+    "ms-python.vscode-pylance",
+    "ms-vscode-remote.vscode-remote-extensionpack",
+    "streetsidesoftware.code-spell-checker-cspell-bundled-dictionaries",
+    "tamasfe.even-better-toml",
+    "vscode-icons-team.vscode-icons",
+    "yzhang.markdown-all-in-one"
+  ]
+}
