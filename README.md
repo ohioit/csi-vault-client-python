@@ -1,306 +1,357 @@
-# Python Repository Template
+# csi-vault-client
 
-A practical starter template for OIT Python repositories with reproducible tooling,
-quality gates, and security checks built in.
+**`ssh-agent`, but for `ansible-vault` passwords.**
 
-- [Python Repository Template](#python-repository-template)
-    - [TL;DR](#tldr)
-    - [Disable Testing In Your Cloned Repo](#disable-testing-in-your-cloned-repo)
-        - [Local only (keep CI unchanged)](#local-only-keep-ci-unchanged)
-        - [Local + GitHub Actions (disable tests everywhere)](#local--github-actions-disable-tests-everywhere)
-    - [Naming and Basics](#naming-and-basics)
-    - [Quick Start](#quick-start)
-        - [1. Create a repository from this template](#1-create-a-repository-from-this-template)
-        - [2. Install local prerequisites](#2-install-local-prerequisites)
-        - [3. Clone repository and install toolchain](#3-clone-repository-and-install-toolchain)
-        - [4. Ensure mise activation is configured in your shell](#4-ensure-mise-activation-is-configured-in-your-shell)
-        - [5. Initialize project environment](#5-initialize-project-environment)
-        - [6. Validate environment](#6-validate-environment)
-    - [Day-to-Day Commands](#day-to-day-commands)
-    - [VS Code Setup](#vs-code-setup)
-    - [Workstation Preparation Notes](#workstation-preparation-notes)
-        - [Linux and macOS](#linux-and-macos)
-        - [Windows](#windows)
-    - [CI and Automation](#ci-and-automation)
-    - [What You Can Remove After Cloning](#what-you-can-remove-after-cloning)
-    - [If Setup Goes Sideways](#if-setup-goes-sideways)
-    - [Official Documentation](#official-documentation)
-    - [Next Steps](#next-steps)
+Enter your Ansible vault passwords **once per session**, keep them **only in
+memory**, and let playbooks decrypt with no GUI prompt and no plaintext vault
+password file in your home directory. Works identically on Linux, macOS, and
+inside an Ubuntu devcontainer.
 
-## TL;DR
-
-Fastest path to productive local development:
-
-```bash
-mise trust
-mise install
-just init
-just check
+```text
+  mise run vault           ──prompt once──▶  ┌─────────────────────┐
+  (per session)                              │   vault-agent       │  passwords
+                                             │   (background,      │  live only
+  ansible-playbook ...                       │    RAM only)        │  in here
+        │                                    └─────────▲───────────┘
+        │ needs vault-id 'prod'                        │ unix socket (0700 dir)
+        ▼                                              │
+  vault-client.py --vault-id prod ──────────asks───────┘
+        │
+        ▼ prints the password on stdout
+  Ansible decrypts
 ```
 
-If you already know what you are doing, that is usually enough.
+## Contents
 
-## Disable Testing In Your Cloned Repo
+- [csi-vault-client](#csi-vault-client)
+    - [Contents](#contents)
+    - [Why this exists](#why-this-exists)
+    - [How it works](#how-it-works)
+    - [The two entry-point scripts](#the-two-entry-point-scripts)
+        - [`vault-agent.py`](#vault-agentpy)
+        - [`vault-client.py`](#vault-clientpy)
+    - [Repository layout](#repository-layout)
+    - [Using it in an Ansible project (git subtree)](#using-it-in-an-ansible-project-git-subtree)
+        - [1. Vendor it](#1-vendor-it)
+        - [2. Wire up mise](#2-wire-up-mise)
+        - [3. Daily use](#3-daily-use)
+        - [Updating the vendored copy](#updating-the-vendored-copy)
+    - [Runtime compatibility](#runtime-compatibility)
+    - [Security notes](#security-notes)
+    - [AWX and CI](#awx-and-ci)
+    - [Developing this repository](#developing-this-repository)
+    - [Tests](#tests)
+    - [Troubleshooting](#troubleshooting)
 
-If your team is not writing tests yet, disable them in your cloned repository with
-one of these options.
+## Why this exists
 
-### Local only (keep CI unchanged)
+The usual way to hand Ansible a vault-id password is a plaintext file in your
+home directory referenced from `vault_identity_list` — a long-lived secret on
+every developer's disk, copied into every devcontainer. This keeps the
+passwords **in memory only**, `ssh-agent` style:
 
-Use this when you want to move quickly on your machine but still keep CI test
-enforcement.
+- **Nothing on disk** — secrets live in the agent process and vanish on logout,
+  container teardown, TTL expiry, or `vault:clear`.
+- **Multiple vault identities** are first-class — one prompt per vault-id, one
+  shared agent.
+- **Same behavior on Linux, macOS, and in a devcontainer** — a terminal prompt
+  and a Unix socket, with no GUI, keyring, or third-party dependencies.
+- **AWX is untouched** — see [AWX and CI](#awx-and-ci).
 
-1. Run `just check-no-test` instead of `just check`.
-2. Optionally avoid running `just test` until you are ready.
+## How it works
 
-This keeps local linting, type checks, and security checks active.
+- Ansible treats any executable whose basename ends in `-client.py` as a vault
+  **client script** and calls it as `vault-client.py --vault-id <label>`, using
+  whatever it prints on stdout as that identity's password.
+- `vault-client.py` resolves the password in order:
+    1. `$VAULT_PW_<LABEL>` — an environment escape hatch for CI / one-off
+       overrides (label upper-cased, non-alphanumerics become `_`, so `prod-db`
+       maps to `$VAULT_PW_PROD_DB`).
+    2. the running in-memory **vault agent**, over its per-user Unix socket.
 
-### Local + GitHub Actions (disable tests everywhere)
+  If neither resolves, it exits non-zero with a hint, so Ansible fails loudly
+  instead of hanging on a prompt mid-run.
+- `vault-agent.py start` prompts once per identity, then double-forks into a
+  detached daemon that holds the secrets in a plain dict in RAM and serves them
+  over the socket until it receives `SIGTERM` (`vault:clear`), its optional
+  `--ttl` elapses, or the session / container ends.
 
-Use this when your cloned repo should not require tests yet.
+The agent and client speak a tiny newline-delimited JSON protocol over the
+socket. The socket lives in a per-user `0700` directory (that directory is the
+primary access control, exactly as `ssh-agent` does it); the socket itself is
+`0600`, with a peer-UID check on Linux as defence in depth.
 
-1. Use `just check-no-test` for local checks.
+## The two entry-point scripts
 
-1. Edit [.github/workflows/ci.yml](.github/workflows/ci.yml) and remove the `Pytest` step.
+Both scripts live at the repository root and are **thin launchers**: they add
+the sibling `src/` directory to `sys.path` and delegate to the
+`csi_vault_client` package, so they run with **zero install** (important for the
+vendored / devcontainer case). All real logic lives in
+[`src/csi_vault_client/`](src/csi_vault_client).
 
-1. If removing the [tests](tests) folder, update type checks to avoid test paths.
-In [justfile](justfile), change `uv run mypy src tests` to `uv run mypy src`.
-In [.github/workflows/ci.yml](.github/workflows/ci.yml), change `uv run mypy src tests` to `uv run mypy src`.
+### `vault-agent.py`
 
-1. Optional cleanup in [pyproject.toml](pyproject.toml): remove `pytest` and
-`pytest-cov` from dev dependencies, and remove `[tool.pytest.ini_options]`.
-
-Recommended follow-up: create a ticket to re-enable tests later so test coverage
-does not get lost long-term.
-
-## Naming and Basics
-
-Use these conventions when creating a new repo from this template:
-
-- repository name:
-    - use lowercase and hyphens, for example `team-service-api`
-- package directory name under [src](src):
-    - use lowercase and underscores, for example `team_service_api`
-- project metadata in [pyproject.toml](pyproject.toml):
-    - set `project.name` to your distribution/package name
-    - update `description`, `version`, and wheel package path
-    - update Ruff first-party import list in `known-first-party`
-- tests:
-    - mirror package layout under [tests](tests)
-    - use filenames like `test_<unit>.py`
-
-Recommended first edits right after cloning:
-
-1. Rename [src/example_pkg](src/example_pkg) to your package name.
-2. Update package imports and `known-first-party` in [pyproject.toml](pyproject.toml).
-3. Update project metadata (`name`, `description`, `version`) in [pyproject.toml](pyproject.toml).
-4. Run `just check` and fix any import/name fallout.
-
-## Quick Start
-
-Use this path if you want the shortest route to a usable repository.
-
-### 1. Create a repository from this template
-
-On GitHub, select Use this template, then Create a new repository.
-
-Choose owner, visibility, and a repository name that matches your team/project
-standards, then create and clone your new repository.
-
-### 2. Install local prerequisites
-
-Required:
-
-- git: <https://git-scm.com/downloads>
-- mise (toolchain manager): <https://mise.jdx.dev/getting-started.html>
-
-Recommended:
-
-- VS Code: <https://code.visualstudio.com/>
-
-### 3. Clone repository and install toolchain
-
-From repository root:
+The in-memory agent and its CLI. This is what `mise run vault` invokes.
 
 ```bash
-mise trust
-mise install
+vault-agent.py start [LABELS...] [--ttl MIN] [--reprompt]
+vault-agent.py status
+vault-agent.py stop
 ```
 
-What this does:
+- `start` — prompt once for each identity (from `$ANSIBLE_VAULT_IDENTITY_LIST`,
+  or the labels you pass), then detach into the background daemon. Re-running
+  `start` stops any existing agent and re-primes fresh.
+    - `--ttl MIN` — forget everything and exit after `MIN` minutes. **Defaults
+      to 8 hours** so secrets never sit in RAM indefinitely; pass `--ttl 0` to
+      disable expiry.
+    - `--reprompt` — type each password twice to catch typos.
+- `status` — show whether the agent is running and which identities it holds.
+- `stop` — shut the agent down and wipe its memory.
 
-- trusts local mise config for this repo
-- installs pinned tools from .mise.toml (Python, uv, just)
+### `vault-client.py`
 
-### 4. Ensure mise activation is configured in your shell
+The Ansible vault-id client script. **Ansible** runs this, once per identity;
+you normally never call it by hand. It prints the resolved password on stdout
+(no trailing newline) and exits `0`, or exits `1` with a hint if the password
+can't be resolved.
 
-If this is your first time using mise, run:
+## Repository layout
+
+```text
+csi-vault-client-python/
+├── vault-agent.py            # entry-point shim (agent CLI)
+├── vault-client.py           # entry-point shim (Ansible client script)
+├── src/csi_vault_client/
+│   ├── paths.py              # per-user runtime dir / socket path selection
+│   ├── protocol.py           # newline-delimited JSON wire protocol
+│   ├── agent.py              # the daemon + start/status/stop CLI
+│   └── client.py             # vault-id resolution (env override, then agent)
+├── tests/                    # pytest suite (unit + protocol + forked e2e)
+├── pyproject.toml            # package metadata, ruff/mypy/pytest/bandit config
+├── .mise.toml                # pinned toolchain (python, uv, just)
+└── justfile                  # dev task runner (just check, just test, ...)
+```
+
+The path-selection logic used to be copy-pasted between the two scripts (and had
+to stay byte-for-byte in sync, or agent and client would look for the socket in
+different places). It now lives once in `paths.py` and both import it.
+
+When the package is **pip-installed** instead of vendored, `[project.scripts]`
+exposes `vault-agent` and `vault-client` console commands. The Ansible client
+contract still needs a file named `*-client.py` on disk, so vendored use relies
+on the root `vault-client.py`, not the console script.
+
+## Using it in an Ansible project (git subtree)
+
+Vendor this repo into each Ansible project with `git subtree`. Unlike a
+submodule, the files are physically present after a normal clone — nothing to
+`--recurse-submodules`, nothing that breaks a devcontainer rebuild — and
+updates arrive through an ordinary `git pull`.
+
+### 1. Vendor it
+
+From the **consumer** Ansible repo's root (replace the URL with the real
+remote):
 
 ```bash
-mise activate --help
+git remote add vault-tooling https://github.com/ohioit/csi-vault-client-python.git
+git subtree add --prefix=vault-tooling vault-tooling main --squash
 ```
 
-Then add the appropriate activation line to your shell profile.
+You now have a `vault-tooling/` directory containing `vault-client.py`,
+`vault-agent.py`, and their `src/`.
 
-Examples:
+**Recommended: pin to a released tag** instead of tracking `main`, so vendored
+code only changes when you deliberately bump it. Fetch the tags first, then add
+that ref (any tag or commit SHA works in place of the branch name):
 
 ```bash
-# bash
-grep -qxF 'eval "$(mise activate bash)"' ~/.bashrc || echo 'eval "$(mise activate bash)"' >> ~/.bashrc
-
-# zsh
-grep -qxF 'eval "$(mise activate zsh)"' ~/.zshrc || echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
-
-# fish
-mkdir -p ~/.config/fish
-grep -qxF 'mise activate fish | source' ~/.config/fish/config.fish || echo 'mise activate fish | source' >> ~/.config/fish/config.fish
+git fetch vault-tooling --tags
+git subtree add --prefix=vault-tooling vault-tooling v1.0.0 --squash
 ```
 
-Open a new shell after updating your profile.
+### 2. Wire up mise
 
-### 5. Initialize project environment
+Add this to the consumer repo's `mise.toml`. Keep the identity list in mise
+`[env]` (**not** in a committed `ansible.cfg`) so it only exists inside a
+developer's mise-activated shell — AWX never sees it.
+
+```toml
+[env]
+# One entry per vault-id your project uses. Points Ansible at the vendored
+# client script; visible only inside a mise-activated shell.
+ANSIBLE_VAULT_IDENTITY_LIST = "dev@{{config_root}}/vault-tooling/vault-client.py,prod@{{config_root}}/vault-tooling/vault-client.py"
+# Only try the secret whose id matches the encrypted data's id.
+ANSIBLE_VAULT_ID_MATCH = true
+
+[tasks.vault]
+description = "Prompt for each vault identity and cache it in memory for this session"
+run = "python3 {{config_root}}/vault-tooling/vault-agent.py start"
+
+[tasks."vault:status"]
+description = "Show which vault identities are currently cached"
+run = "python3 {{config_root}}/vault-tooling/vault-agent.py status"
+
+[tasks."vault:clear"]
+description = "Wipe cached vault passwords from memory"
+run = "python3 {{config_root}}/vault-tooling/vault-agent.py stop"
+```
+
+### 3. Daily use
 
 ```bash
-just init
+mise run vault            # prompts once per identity, caches in memory
+ansible-playbook site.yml # ...decrypts silently for the rest of the session
+
+mise run vault:status     # what's cached right now?
+mise run vault:clear      # wipe it (e.g. before stepping away)
 ```
 
-Then run the full local quality gate:
+Cached passwords expire **8 hours** after you prime them by default, so a
+forgotten session doesn't keep them in RAM overnight. Options are passed through
+after `--`:
 
 ```bash
-just check
+mise run vault -- --ttl 60   # override: auto-forget after 60 minutes
+mise run vault -- --ttl 0    # override: never expire (until logout / clear)
+mise run vault -- dev        # prime only the 'dev' identity
+mise run vault -- --reprompt # type each password twice to catch typos
 ```
 
-### 6. Validate environment
+In a **devcontainer**, prime once per container session. The agent runs inside
+the container, so every terminal you open (`docker exec`, extra VS Code
+terminals) shares the cached passwords. When the container stops or is rebuilt,
+the process dies and the secrets are gone — re-run `mise run vault`.
 
-Useful checks:
+> **One agent per user, per host.** The cache is keyed only by user id, with no
+> project component, and `start` fully replaces it. Priming a second project on
+> the same machine re-primes the single shared agent; if two projects use the
+> same label name for different passwords, the last prime wins. Prime the
+> project you're about to run.
+
+### Updating the vendored copy
+
+Only the maintainer doing the update runs this; teammates just `git pull`:
 
 ```bash
-python --version
-uv --version
-just --version
+git subtree pull --prefix=vault-tooling vault-tooling main --squash
+# or, if you pinned to a tag, bump to the new one:
+git fetch vault-tooling --tags
+git subtree pull --prefix=vault-tooling vault-tooling v1.1.0 --squash
 ```
 
-## Day-to-Day Commands
+This lands as a normal, reviewable commit in the consumer repo's history.
+
+## Runtime compatibility
+
+- **Development and CI** for this repository run on **Python 3.14** (see
+  [`.mise.toml`](.mise.toml) and [`.github/workflows/ci.yml`](.github/workflows/ci.yml)),
+  which is what `requires-python` in [`pyproject.toml`](pyproject.toml)
+  advertises for pip-installing the package.
+- **The vendored scripts run under whatever `python3` Ansible invokes** — which
+  in a devcontainer may be older than 3.14. The runtime code is therefore
+  written to be compatible back to **Python 3.9** (it uses
+  `from __future__ import annotations` and avoids syntax newer than 3.9 at
+  runtime), and depends only on the standard library.
+
+## Security notes
+
+- **Nothing is written to disk.** The only file on disk is the socket, inside a
+  `0700` per-user directory (`$XDG_RUNTIME_DIR/...` on Linux, `$TMPDIR/...` on
+  macOS). The socket itself is `0600`.
+- **Other local users are blocked** by the `0700` directory, plus a peer-UID
+  check on the socket on Linux (`SO_PEERCRED`).
+- **Time-boxed by default.** Secrets expire 8 hours after priming, so a
+  forgotten session doesn't hold them indefinitely. Shorten it with `--ttl MIN`
+  on shared boxes, or disable it with `--ttl 0`.
+- **Honest caveat:** against an attacker who *already runs as your UID*, this is
+  no stronger than any other approach — they could read the agent's memory or
+  `ptrace` your `ansible-playbook` process. The value here is **zero disk
+  footprint**, **session scoping**, and the **TTL cap**, not resistance to a
+  same-user compromise.
+
+## AWX and CI
+
+- **AWX**: untouched. AWX injects vault credentials through its own mechanism
+  and does not run mise, so it never sees `ANSIBLE_VAULT_IDENTITY_LIST` and
+  never calls these scripts. Keep the identity list out of any `ansible.cfg`
+  that AWX consumes.
+- **CI (e.g. GitHub Actions), if you add it later**: set `VAULT_PW_<LABEL>`
+  environment variables from your CI secret store (label upper-cased,
+  non-alphanumerics become `_`; e.g. `prod-db` → `VAULT_PW_PROD_DB`).
+  `vault-client.py` prefers that over the agent, so non-interactive runs work
+  with no agent and no code changes.
+
+## Developing this repository
+
+This repo follows the team's Python template: [mise](https://mise.jdx.dev/) pins
+the toolchain, [uv](https://docs.astral.sh/uv/) manages dependencies, and
+[just](https://just.systems/) runs tasks.
+
+```bash
+mise trust        # trust this repo's mise config (once per machine)
+mise install      # install pinned python, uv, just
+just init         # create the venv and install dev dependencies (uv sync)
+just check        # run the full quality gate
+```
 
 | Command | Description |
 | --- | --- |
 | `just fmt` | Format code with Ruff |
-| `just lint` | Lint and format check with Ruff |
-| `just typecheck` | Static type check with mypy |
-| `just test` | Run test suite with pytest |
+| `just lint` | Lint and format-check with Ruff |
+| `just typecheck` | Static type-check with mypy (strict) |
+| `just test` | Run the pytest suite with coverage |
 | `just security` | Run bandit and pip-audit |
-| `just check` | Run the full local quality gate |
-| `just check-no-test` | Run quality gate without pytest |
+| `just check` | Full local quality gate (lint, typecheck, test, security) |
+| `just check-no-test` | Quality gate without pytest |
 
-## VS Code Setup
+**Where to edit:** put logic in `src/csi_vault_client/`. The root
+`vault-agent.py` / `vault-client.py` are deliberately thin launchers — keep them
+that way so the zero-install path stays trivial. After any change, run
+`just check`.
 
-When you open this repository in VS Code, install the recommended extensions
-from .vscode/extensions.json if prompted.
+## Tests
 
-Core extensions for this template:
+The suite lives in [`tests/`](tests) and mirrors the package:
 
-- Python (`ms-python.python`)
-- Pylance (`ms-python.vscode-pylance`)
-- Mypy Type Checker (`ms-python.mypy-type-checker`)
-- Ruff (`charliermarsh.ruff`)
-- markdownlint (`davidanson.vscode-markdownlint`)
-- Code Spell Checker (`streetsidesoftware.code-spell-checker`)
-- CSpell Bundled Dictionaries (`streetsidesoftware.code-spell-checker-cspell-bundled-dictionaries`)
+- `test_paths.py` — runtime dir / socket path selection, including the AF_UNIX
+  length-limit fallback.
+- `test_protocol.py` — the JSON wire protocol, exercised over real sockets.
+- `test_client.py` — env-override resolution and the client CLI's exit codes.
+- `test_agent.py` — label parsing, prompting (with `getpass` patched), request
+  handling over an in-process socketpair, lifecycle helpers, and a **full
+  end-to-end test** (`test_start_daemon_end_to_end`) that forks a real daemon,
+  fetches a password back through the client over the socket, and stops it.
 
-Workspace defaults are configured in .vscode/settings.json.
+**Isolation.** [`tests/conftest.py`](tests/conftest.py) has an autouse fixture
+that points `XDG_RUNTIME_DIR` at a short, private, throwaway directory for every
+test. This matters for two reasons: pytest's `tmp_path` is too long to host an
+AF_UNIX socket under the length cap, and without isolation a test could bind the
+*real* per-user socket and disturb a developer's actual running agent.
 
-## Workstation Preparation Notes
-
-### Linux and macOS
-
-Linux and macOS are preferred development environments for this repository.
-Follow the Quick Start steps as-is.
-
-### Windows
-
-If you use Windows, run the Python toolchain in WSL for best compatibility:
-
-- WSL docs: <https://learn.microsoft.com/windows/wsl/>
-
-After WSL setup, follow the same Quick Start steps inside your Linux
-distribution.
-
-## CI and Automation
-
-Included workflows and automation:
-
-- CI workflow: .github/workflows/ci.yml
-    - runs Ruff, mypy, pytest, bandit, and pip-audit on push/PR
-- Labeler workflow: .github/workflows/labeler.yml
-    - applies labels based on .github/labeler.yml
-- Renovate config: .renovaterc.json5
-    - enables dependency update automation once Renovate is enabled on the repo
-
-Dependencies are pinned in uv.lock for reproducible local and CI installs.
-
-## What You Can Remove After Cloning
-
-Depending on your project, these are common safe removals or replacements:
-
-- replace always:
-    - [src/example_pkg](src/example_pkg) (rename to your real package)
-    - [tests/test_smoke.py](tests/test_smoke.py) (replace with real tests)
-- remove if not using:
-    - Labeler workflow and config:
-        - [.github/workflows/labeler.yml](.github/workflows/labeler.yml)
-        - [.github/labeler.yml](.github/labeler.yml)
-    - Renovate config:
-        - [.renovaterc.json5](.renovaterc.json5)
-    - VS Code folder if your team does not commit editor settings:
-        - [.vscode](.vscode)
-    - test scaffolding, only if you intentionally disable tests:
-        - [tests](tests)
-
-Keep these unless you intentionally replace them with equivalents:
-
-- [pyproject.toml](pyproject.toml)
-- [justfile](justfile)
-- CI workflow in [.github/workflows/ci.yml](.github/workflows/ci.yml)
-
-## If Setup Goes Sideways
-
-If your environment gets out of sync, rebuild from a clean virtual environment:
+Run them:
 
 ```bash
-rm -rf .venv
-mise install
-mise exec -- uv sync --group dev
+just test                                   # whole suite + coverage (via just)
+uv run pytest -q                            # whole suite, quiet
+uv run pytest tests/test_agent.py -v        # one file, verbose
+uv run pytest -k end_to_end -v              # just the forked-daemon e2e test
+uv run pytest --no-cov                       # skip the coverage report
 ```
 
-Then re-run:
+The end-to-end test needs `os.fork` and a Unix socket, so it is automatically
+**skipped on platforms without `fork()`** (native Windows; use WSL). Coverage is
+reported but not gated — the daemon's accept loop runs in the forked child, so
+those lines don't show up in the parent's coverage numbers.
 
-```bash
-just check
-```
+## Troubleshooting
 
-## Official Documentation
-
-Core references to keep handy:
-
-- Python docs: <https://docs.python.org/3/>
-- Packaging Python projects: <https://packaging.python.org/en/latest/tutorials/packaging-projects/>
-- uv docs: <https://docs.astral.sh/uv/>
-- Ruff docs: <https://docs.astral.sh/ruff/>
-- mypy docs: <https://mypy.readthedocs.io/en/stable/>
-- pytest docs: <https://docs.pytest.org/en/stable/>
-- bandit docs: <https://bandit.readthedocs.io/en/latest/>
-- pip-audit docs: <https://pypi.org/project/pip-audit/>
-- hatchling docs: <https://hatch.pypa.io/latest/build/>
-- mise docs: <https://mise.jdx.dev/>
-- just manual: <https://just.systems/man/en/>
-
-## Next Steps
-
-After initial setup, complete these repository-specific updates:
-
-1. Rename src/example_pkg to your real package name.
-2. Update name, version, and description in pyproject.toml.
-3. Update packages under [tool.hatch.build.targets.wheel] in pyproject.toml.
-4. Update known-first-party under [tool.ruff.lint.isort] in pyproject.toml.
-5. Update .github/CODEOWNERS for your team.
-6. Enable branch protections on main and require passing CI checks.
+| Symptom | Fix |
+| --- | --- |
+| `no vault agent is running for vault-id 'x'` | Run `mise run vault`. |
+| `no password cached for vault-id 'x'` | That label wasn't primed — check `ANSIBLE_VAULT_IDENTITY_LIST`, re-run `mise run vault`. |
+| `ANSIBLE_VAULT_IDENTITY_LIST is not set` | You're not in the mise env: `mise trust` / `mise install`, or pass labels: `mise run vault -- dev prod`. |
+| Prompt doesn't appear | You need a terminal (TTY). Don't run `mise run vault` from a non-interactive context. |
+| Wrong password after switching projects | The shared agent was re-primed by another project; run `mise run vault` in this one. |
+| Want a clean slate | `mise run vault:clear`, then `mise run vault`. |
