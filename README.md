@@ -42,6 +42,7 @@ inside an Ubuntu devcontainer.
     - [Developing this repository](#developing-this-repository)
     - [Tests](#tests)
     - [Troubleshooting](#troubleshooting)
+    - [Devcontainers and editor extensions](#devcontainers-and-editor-extensions)
 
 ## Why this exists
 
@@ -355,3 +356,33 @@ those lines don't show up in the parent's coverage numbers.
 | Prompt doesn't appear | You need a terminal (TTY). Don't run `mise run vault` from a non-interactive context. |
 | Wrong password after switching projects | The shared agent was re-primed by another project; run `mise run vault` in this one. |
 | Want a clean slate | `mise run vault:clear`, then `mise run vault`. |
+| `no valid ansible vault config found` when en/decrypting from your editor (devcontainer) | The editor extension runs outside your mise shell — see [Devcontainers and editor extensions](#devcontainers-and-editor-extensions). |
+
+## Devcontainers and editor extensions
+
+`ANSIBLE_VAULT_IDENTITY_LIST` is set in mise `[env]`, which reaches interactive
+shells and `mise run` — but **not** the VS Code extension-host process. So a
+VS Code Ansible Vault extension (or any editor-driven en/decrypt) can fail with
+**"no valid ansible vault config found"** even when the terminal has the
+variable, `mise run vault` works, and the agent is running. The CLI works
+because your shell is mise-activated; the extension is a separate process that
+isn't.
+
+Two ways to resolve it:
+
+- **Use the terminal.** Run `ansible-vault ...` (or a `mise run` task) from your
+  mise-activated shell, where the identity list is already present.
+- **Give the extension the variable too**, by adding it to `devcontainer.json`
+  `remoteEnv` with an absolute path (mise's `{{config_root}}` does not expand
+  here — use `${containerWorkspaceFolder}`):
+
+  ```jsonc
+  "remoteEnv": {
+    "ANSIBLE_VAULT_IDENTITY_LIST": "dev@${containerWorkspaceFolder}/vault-tooling/vault-client.py,prod@${containerWorkspaceFolder}/vault-tooling/vault-client.py"
+  }
+  ```
+
+  This only helps if the extension shells out to the real `ansible-vault` and
+  supports client-script identity lists; extensions that require a plain
+  `vault_password_file` in `ansible.cfg` can't use this approach (keep those on
+  the terminal).
