@@ -186,17 +186,21 @@ ANSIBLE_VAULT_IDENTITY_LIST = "dev@{{config_root}}/vault-tooling/vault-client.py
 # Only try the secret whose id matches the encrypted data's id.
 ANSIBLE_VAULT_ID_MATCH = true
 
+# The path is double-quoted so it survives a checkout dir with spaces
+# (e.g. `/home/you/git repo/...`); mise runs `run` through a shell, which
+# would otherwise word-split on the space. Single-quoted TOML keeps the
+# inner quotes literal while `{{config_root}}` still expands.
 [tasks.vault]
 description = "Prompt for each vault identity and cache it in memory for this session"
-run = "python3 {{config_root}}/vault-tooling/vault-agent.py start"
+run = 'python "{{config_root}}/vault-tooling/vault-agent.py" start'
 
 [tasks."vault:status"]
 description = "Show which vault identities are currently cached"
-run = "python3 {{config_root}}/vault-tooling/vault-agent.py status"
+run = 'python "{{config_root}}/vault-tooling/vault-agent.py" status'
 
 [tasks."vault:clear"]
 description = "Wipe cached vault passwords from memory"
-run = "python3 {{config_root}}/vault-tooling/vault-agent.py stop"
+run = 'python "{{config_root}}/vault-tooling/vault-agent.py" stop'
 ```
 
 ### 3. Daily use
@@ -357,6 +361,7 @@ those lines don't show up in the parent's coverage numbers.
 | Wrong password after switching projects | The shared agent was re-primed by another project; run `mise run vault` in this one. |
 | Want a clean slate | `mise run vault:clear`, then `mise run vault`. |
 | `no valid ansible vault config found` when en/decrypting from your editor (devcontainer) | The editor extension runs outside your mise shell — see [Devcontainers and editor extensions](#devcontainers-and-editor-extensions). |
+| `python: can't open file '.../git'` (path truncated at a space) | Your checkout path has a space and the mise task isn't quoted. Wrap the script path in double quotes: `run = 'python3 "{{config_root}}/vault-tooling/vault-agent.py" start'`. |
 
 ## Devcontainers and editor extensions
 
