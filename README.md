@@ -42,7 +42,7 @@ inside an Ubuntu devcontainer.
     - [Developing this repository](#developing-this-repository)
     - [Tests](#tests)
     - [Troubleshooting](#troubleshooting)
-    - [Devcontainers and editor extensions](#devcontainers-and-editor-extensions)
+    - [Editor extensions and the mise environment](#editor-extensions-and-the-mise-environment)
 
 ## Why this exists
 
@@ -174,7 +174,7 @@ git subtree add --prefix=vault-tooling vault-tooling v1.0.0 --squash
 
 ### 2. Wire up mise
 
-Add this to the consumer repo's `mise.toml`. Keep the identity list in mise
+Add this to the consumer repo's `.mise.toml`. Keep the identity list in mise
 `[env]` (**not** in a committed `ansible.cfg`) so it only exists inside a
 developer's mise-activated shell — AWX never sees it.
 
@@ -254,7 +254,7 @@ This lands as a normal, reviewable commit in the consumer repo's history.
   [`.mise.toml`](.mise.toml) and [`.github/workflows/ci.yml`](.github/workflows/ci.yml)),
   which is what `requires-python` in [`pyproject.toml`](pyproject.toml)
   advertises for pip-installing the package.
-- **The vendored scripts run under whatever `python3` Ansible invokes** — which
+- **The vendored scripts run under whatever `python` Ansible invokes** — which
   in a devcontainer may be older than 3.14. The runtime code is therefore
   written to be compatible back to **Python 3.9** (it uses
   `from __future__ import annotations` and avoids syntax newer than 3.9 at
@@ -360,26 +360,33 @@ those lines don't show up in the parent's coverage numbers.
 | Prompt doesn't appear | You need a terminal (TTY). Don't run `mise run vault` from a non-interactive context. |
 | Wrong password after switching projects | The shared agent was re-primed by another project; run `mise run vault` in this one. |
 | Want a clean slate | `mise run vault:clear`, then `mise run vault`. |
-| `no valid ansible vault config found` when en/decrypting from your editor (devcontainer) | The editor extension runs outside your mise shell — see [Devcontainers and editor extensions](#devcontainers-and-editor-extensions). |
-| `python: can't open file '.../git'` (path truncated at a space) | Your checkout path has a space and the mise task isn't quoted. Wrap the script path in double quotes: `run = 'python3 "{{config_root}}/vault-tooling/vault-agent.py" start'`. |
+| `no valid ansible vault config found` when en/decrypting from your editor | The editor extension runs outside your mise env — see [Editor extensions and the mise environment](#editor-extensions-and-the-mise-environment). |
+| `python: can't open file '.../git'` (path truncated at a space) | Your checkout path has a space and the mise task isn't quoted. Wrap the script path in double quotes: `run = 'python "{{config_root}}/vault-tooling/vault-agent.py" start'`. |
 
-## Devcontainers and editor extensions
+## Editor extensions and the mise environment
 
-`ANSIBLE_VAULT_IDENTITY_LIST` is set in mise `[env]`, which reaches interactive
-shells and `mise run` — but **not** the VS Code extension-host process. So a
-VS Code Ansible Vault extension (or any editor-driven en/decrypt) can fail with
-**"no valid ansible vault config found"** even when the terminal has the
-variable, `mise run vault` works, and the agent is running. The CLI works
-because your shell is mise-activated; the extension is a separate process that
-isn't.
+`ANSIBLE_VAULT_IDENTITY_LIST` lives in mise `[env]`, which is **directory-scoped**
+— it reaches interactive shells and `mise run`, but **not** the VS Code
+extension-host process. So a VS Code Ansible Vault extension (or any
+editor-driven en/decrypt) can fail with **"no valid ansible vault config found"**
+even when your terminal has the variable, `mise run vault` works, and the agent
+is running. The CLI works because your shell is mise-activated; the extension is
+a separate process that isn't — especially when the editor was launched from the
+GUI (Dock / Launchpad / GNOME app drawer), where it inherits the login
+environment and never went through mise.
 
-Two ways to resolve it:
+The fix is always the same idea: **the `ansible-vault` process the editor spawns
+has to inherit the mise env.** Pick whichever route fits — you only do this once
+per machine, not per repo:
 
-- **Use the terminal.** Run `ansible-vault ...` (or a `mise run` task) from your
-  mise-activated shell, where the identity list is already present.
-- **Give the extension the variable too**, by adding it to `devcontainer.json`
-  `remoteEnv` with an absolute path (mise's `{{config_root}}` does not expand
-  here — use `${containerWorkspaceFolder}`):
+- **Install the mise VS Code extension** (`hverlin.mise-vscode`) — *recommended
+  for local machines.* It reads the workspace's `.mise.toml`, resolves the
+  `[env]` block, and hands those variables to the tooling other extensions run.
+  Works for every repo regardless of how VS Code was launched, with no per-repo
+  configuration.
+- **Devcontainers:** add the variable to `devcontainer.json` `remoteEnv` with an
+  absolute path (mise's `{{config_root}}` does not expand here — use
+  `${containerWorkspaceFolder}`):
 
   ```jsonc
   "remoteEnv": {
@@ -387,7 +394,16 @@ Two ways to resolve it:
   }
   ```
 
-  This only helps if the extension shells out to the real `ansible-vault` and
-  supports client-script identity lists; extensions that require a plain
-  `vault_password_file` in `ansible.cfg` can't use this approach (keep those on
-  the terminal).
+- **Or launch VS Code from the project directory.** From a terminal, `cd` into
+  the consumer repo — so mise activates and the uv venv plus `[env]` are present
+  — then run `code .`. The new window's extension host inherits that
+  environment, so `ansible-vault` sees the identity list. On macOS, fully quit
+  VS Code first (Cmd+Q): `code .` into an already-running instance just reuses
+  the old, mise-less process.
+- **Or just use the terminal.** Run `ansible-vault ...` (or a `mise run` task)
+  from your mise-activated shell, where the identity list is already present.
+
+These help only if the extension shells out to the real `ansible-vault` and
+supports client-script identity lists; extensions that require a plain
+`vault_password_file` in `ansible.cfg` can't use them (keep those on the
+terminal).
