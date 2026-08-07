@@ -156,20 +156,19 @@ From the **consumer** Ansible repo's root (replace the URL with the real
 remote):
 
 ```bash
-git remote add vault-tooling https://github.com/ohioit/csi-vault-client-python.git
-git subtree add --prefix=vault-tooling vault-tooling main --squash
+git subtree add --prefix=vault-tooling https://github.com/ohioit/csi-vault-client-python.git main --squash
 ```
 
 You now have a `vault-tooling/` directory containing `vault-client.py`,
 `vault-agent.py`, and their `src/`.
 
 **Recommended: pin to a released tag** instead of tracking `main`, so vendored
-code only changes when you deliberately bump it. Fetch the tags first, then add
-that ref (any tag or commit SHA works in place of the branch name):
+code only changes when you deliberately bump it. Any tag or commit SHA works in
+place of the branch name — `git subtree` fetches that exact ref from the URL for
+you (no separate `git fetch --tags` needed):
 
 ```bash
-git fetch vault-tooling --tags
-git subtree add --prefix=vault-tooling vault-tooling v1.0.0 --squash
+git subtree add --prefix=vault-tooling https://github.com/ohioit/csi-vault-client-python.git v.1.0 --squash
 ```
 
 ### 2. Wire up mise
@@ -240,13 +239,16 @@ the process dies and the secrets are gone — re-run `mise run vault`.
 Only the maintainer doing the update runs this; teammates just `git pull`:
 
 ```bash
-git subtree pull --prefix=vault-tooling vault-tooling main --squash
+git subtree pull --prefix=vault-tooling https://github.com/ohioit/csi-vault-client-python.git main --squash
 # or, if you pinned to a tag, bump to the new one:
-git fetch vault-tooling --tags
-git subtree pull --prefix=vault-tooling vault-tooling v1.1.0 --squash
+git subtree pull --prefix=vault-tooling https://github.com/ohioit/csi-vault-client-python.git v0.1.1 --squash
 ```
 
 This lands as a normal, reviewable commit in the consumer repo's history.
+Integrate that branch into `main` with a **merge** or **squash-merge**, never a
+rebase: `git subtree` writes a merge commit, and rebasing a branch that contains
+one replays unrelated history and spawns spurious conflicts on files you never
+touched.
 
 ## Runtime compatibility
 
