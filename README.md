@@ -325,11 +325,15 @@ The suite lives in [`tests/`](tests) and mirrors the package:
 - `test_paths.py` — runtime dir / socket path selection, including the AF_UNIX
   length-limit fallback.
 - `test_protocol.py` — the JSON wire protocol, exercised over real sockets.
-- `test_client.py` — env-override resolution and the client CLI's exit codes.
-- `test_agent.py` — label parsing, prompting (with `getpass` patched), request
-  handling over an in-process socketpair, lifecycle helpers, and a **full
+- `test_client.py` — env-override resolution, agent-lookup failures, and the
+  client CLI's exit codes.
+- `test_agent.py` — label parsing, prompting (with `getpass` patched), peer
+  authorization, request handling over an in-process socketpair, the accept
+  loop and TTL expiry, lifecycle helpers, every subcommand, and a **full
   end-to-end test** (`test_start_daemon_end_to_end`) that forks a real daemon,
   fetches a password back through the client over the socket, and stops it.
+- `test_entrypoints.py` — the `python -m` guards and the root `vault-agent.py`
+  / `vault-client.py` launchers, so the zero-install path is covered too.
 
 **Isolation.** [`tests/conftest.py`](tests/conftest.py) has an autouse fixture
 that points `XDG_RUNTIME_DIR` at a short, private, throwaway directory for every
@@ -337,20 +341,36 @@ test. This matters for two reasons: pytest's `tmp_path` is too long to host an
 AF_UNIX socket under the length cap, and without isolation a test could bind the
 *real* per-user socket and disturb a developer's actual running agent.
 
+**Daemon paths without a daemon.** `_serve`, `_daemonize_and_serve` and
+`_shutdown` either end in `os._exit` or block forever by design, so they can't
+be called straight from a test. `test_agent.py` drives them in-process with a
+catchable `ProcessExit` stand-in for `os._exit`, a scripted listening socket,
+and a fake clock — the accept loop, the double fork, TTL expiry and the
+bind-failure path are all asserted without forking or waiting on wall-clock
+time.
+
 Run them:
 
 ```bash
 just test                                   # whole suite + coverage (via just)
+uv run pytest                               # whole suite (verbose by default)
 uv run pytest -q                            # whole suite, quiet
-uv run pytest tests/test_agent.py -v        # one file, verbose
-uv run pytest -k end_to_end -v              # just the forked-daemon e2e test
-uv run pytest --no-cov                       # skip the coverage report
+uv run pytest tests/test_agent.py           # one file
+uv run pytest -k end_to_end                 # just the forked-daemon e2e test
+uv run pytest --no-cov                      # skip the coverage report
 ```
 
+Runs are verbose (one line per test) and end with a short **Sample
+Confirmations** block: five curated one-liners naming what the run actually
+proved, collected through the `sample_confirmations` fixture in
+[`tests/conftest.py`](tests/conftest.py).
+
 The end-to-end test needs `os.fork` and a Unix socket, so it is automatically
-**skipped on platforms without `fork()`** (native Windows; use WSL). Coverage is
-reported but not gated — the daemon's accept loop runs in the forked child, so
-those lines don't show up in the parent's coverage numbers.
+**skipped on platforms without `fork()`** (native Windows; use WSL). Its daemon
+work happens in a forked child, whose lines never reach the parent's coverage
+numbers — the in-process daemon tests above cover them instead. Coverage of
+`src/` is **100%**, gated at 90% (`--cov-fail-under=90`), so a regression that
+drops whole modules fails the run.
 
 ## Troubleshooting
 
