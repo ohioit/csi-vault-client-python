@@ -7,6 +7,28 @@ from pathlib import Path
 
 import pytest
 
+_SAMPLE_CONFIRMATIONS: list[str] = []
+
+
+@pytest.fixture
+def sample_confirmations() -> list[str]:
+    """Provide a shared list for concise terminal sample confirmations."""
+    return _SAMPLE_CONFIRMATIONS
+
+
+def pytest_terminal_summary(
+    terminalreporter: pytest.TerminalReporter,
+    exitstatus: int,
+    config: pytest.Config,
+) -> None:
+    """Emit a short, curated sample output section after test runs."""
+    if not _SAMPLE_CONFIRMATIONS:
+        return
+    terminalreporter.write_sep("=", "Sample Confirmations")
+    for line in _SAMPLE_CONFIRMATIONS[:5]:
+        terminalreporter.write_line(f"- {line}")
+    _SAMPLE_CONFIRMATIONS.clear()
+
 
 @pytest.fixture(autouse=True)
 def isolated_runtime_dir(
