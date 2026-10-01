@@ -252,7 +252,7 @@ def _daemonize_and_serve(secrets: Mapping[str, str], ttl: int) -> NoReturn:
 def read_pid() -> int | None:
     try:
         return int(pid_path().read_text().strip())
-    except FileNotFoundError, ValueError:
+    except (FileNotFoundError, ValueError):  # fmt: skip
         return None
 
 
