@@ -6,5 +6,5 @@ python.uv_venv_auto = "create|source"
 
 [tools]
 python = "3.14"
-"uv" = "0.13.5"
+"uv" = "0.13.6"
 "aqua:casey/just" = "1.59.0" # required:template
