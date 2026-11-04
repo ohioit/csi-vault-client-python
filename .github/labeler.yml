@@ -3,6 +3,7 @@ actions:
   - changed-files:
       - any-glob-to-any-file:
           - ".github/workflows/*.yml"
+          - ".github/actionlint.yaml"
 
 devcontainer:
   - changed-files:
@@ -34,8 +35,10 @@ tests:
 tooling:
   - changed-files:
       - any-glob-to-any-file:
-          - "justfile"
-          - ".mise.toml"
+          - "scripts/**"
+          - ".mise/**"
+          - "release-please-config.json"
+          - ".release-please-manifest.json"
           - ".editorconfig"
           - ".gitignore"
           - ".vscode/**"

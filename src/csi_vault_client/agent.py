@@ -19,7 +19,7 @@ Subcommands::
         Shut the agent down and wipe its memory.
 
 Identities come from ``$ANSIBLE_VAULT_IDENTITY_LIST`` (the same value Ansible
-reads), e.g. ``dev@/repo/vault-client.py,prod@/repo/vault-client.py``; we take
+reads), e.g. ``dev@/path/vault-client.pyz,prod@/path/vault-client.pyz``; we take
 the label before each ``@``. Labels may also be passed explicitly.
 
 Pure standard library -- no third-party dependencies.

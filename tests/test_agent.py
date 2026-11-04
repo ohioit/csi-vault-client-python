@@ -120,7 +120,7 @@ def test_parse_labels_takes_label_before_at_and_dedupes(
 ) -> None:
     monkeypatch.setenv(
         "ANSIBLE_VAULT_IDENTITY_LIST",
-        "dev@/r/vault-client.py, prod@/r/vault-client.py, dev@/r/x.py",
+        "dev@/r/vault-client.pyz, prod@/r/vault-client.pyz, dev@/r/x.py",
     )
     assert agent.parse_labels() == ["dev", "prod"]
 

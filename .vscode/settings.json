@@ -44,7 +44,7 @@
     "**/*.py",
     "**/*.pyi",
     "**/pyproject.toml",
-    "**/justfile",
+    "**/.mise/config.toml",
     "**/.github/**/*.yml",
     "**/.github/**/*.yaml"
   ],
@@ -79,7 +79,6 @@
     "davidanson",
     "htmlcov",
     "isort",
-    "justfile",
     "mypy",
     "ohioit",
     "pycache",
@@ -89,9 +88,6 @@
     "venv"
   ],
   "editor.rulers": [80, 160],
-  "files.associations": {
-    "justfile": "plaintext"
-  },
   // "ruff.lint.run": "onSave",
   "files.trimFinalNewlines": true,
   "git.autofetch": true,
