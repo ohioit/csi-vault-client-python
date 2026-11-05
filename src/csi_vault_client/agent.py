@@ -10,7 +10,7 @@ Subcommands::
 
     start [LABELS...] [--ttl MIN] [--reprompt]
         Prompt once per identity, then detach into a background daemon.
-        Re-priming stops any existing agent first. Secrets expire after 8
+        Re-priming stops any existing agent first. Secrets expire after 4
         hours by default so they never sit in RAM forever; ``--ttl 0``
         disables expiry.
     status
@@ -50,7 +50,7 @@ STOP_POLL_TRIES = 50
 SOCKET_WAIT_SECONDS = 5.0
 # Cap how long secrets can sit in RAM if someone never signs out. An absolute
 # cap from start time (not idle-based); `start --ttl 0` disables it.
-DEFAULT_TTL_MINUTES = 8 * 60
+DEFAULT_TTL_MINUTES = 4 * 60
 
 
 # --------------------------------------------------------------------------- #
@@ -334,7 +334,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     if agent_alive():
         _stop(quiet=True)  # re-prime fresh
     secrets = prompt_secrets(labels, reprompt=bool(args.reprompt))
-    ttl_minutes = int(args.ttl)  # default 8h; 0 disables expiry
+    ttl_minutes = int(args.ttl)  # default 4h; 0 disables expiry
     if not start_daemon(secrets, ttl_minutes * 60):
         print(
             "✗ Vault agent failed to start (socket never came up).",

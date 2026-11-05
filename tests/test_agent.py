@@ -607,10 +607,10 @@ def test_cmd_start_caches_identities_and_reports_ttl(
     monkeypatch.setattr(agent, "start_daemon", fake_start_daemon)
     args = agent._build_parser().parse_args(["start", "dev"])
     assert agent.cmd_start(args) == 0
-    assert started == {"secrets": {"dev": "s3cr3t"}, "ttl": 8 * 60 * 60}
+    assert started == {"secrets": {"dev": "s3cr3t"}, "ttl": 4 * 60 * 60}
     out = capsys.readouterr().out
     assert "1 identity cached: dev" in out
-    assert "Auto-expires after 8h" in out
+    assert "Auto-expires after 4h" in out
 
 
 def test_cmd_start_reprimes_and_can_disable_expiry(
@@ -768,9 +768,9 @@ def test_main_reports_an_interrupted_prompt(
     assert "aborted" in capsys.readouterr().err
 
 
-def test_start_defaults_to_eight_hour_ttl() -> None:
+def test_start_defaults_to_four_hour_ttl() -> None:
     parser = agent._build_parser()
-    assert agent.DEFAULT_TTL_MINUTES == 8 * 60
+    assert agent.DEFAULT_TTL_MINUTES == 4 * 60
     assert parser.parse_args(["start"]).ttl == agent.DEFAULT_TTL_MINUTES
     # 0 is a valid explicit value meaning "never expire".
     assert parser.parse_args(["start", "--ttl", "0"]).ttl == 0

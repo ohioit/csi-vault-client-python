@@ -102,7 +102,7 @@ vault-client.pyz [--vault-id LABEL]
   or the labels you pass), then detach into the background daemon. Re-running
   `start` stops any existing agent and re-primes fresh.
     - `--ttl MIN` — forget everything and exit after `MIN` minutes. **Defaults
-      to 8 hours** so secrets never sit in RAM indefinitely; pass `--ttl 0` to
+      to 4 hours** so secrets never sit in RAM indefinitely; pass `--ttl 0` to
       disable expiry.
     - `--reprompt` — type each password twice to catch typos.
 - `status` — show whether the agent is running and which identities it holds.
@@ -206,7 +206,7 @@ On a fresh clone, `mise run vault` installs the tool itself, so there's no
 separate install step. An `ansible-playbook` run before that sees an empty
 identity list.
 
-Cached passwords expire **8 hours** after you prime them by default, so a
+Cached passwords expire **4 hours** after you prime them by default, so a
 forgotten session doesn't keep them in RAM overnight. Options are passed through
 after `--`:
 
@@ -274,7 +274,7 @@ consumer repos can stay where it is.
   macOS). The socket itself is `0600`.
 - **Other local users are blocked** by the `0700` directory, plus a peer-UID
   check on the socket on Linux (`SO_PEERCRED`).
-- **Time-boxed by default.** Secrets expire 8 hours after priming, so a
+- **Time-boxed by default.** Secrets expire 4 hours after priming, so a
   forgotten session doesn't hold them indefinitely. Shorten it with `--ttl MIN`
   on shared boxes, or disable it with `--ttl 0`.
 - **Honest caveat:** against an attacker who *already runs as your UID*, this is
