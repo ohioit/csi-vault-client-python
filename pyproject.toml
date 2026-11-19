@@ -6,7 +6,7 @@ readme = "README.md"
 # Development and CI run on 3.14 (see .mise.toml / ci.yml). The runtime code is
 # also written to run on the older `python3` Ansible may invoke in a
 # devcontainer -- see "Runtime compatibility" in the README.
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.15,<3.16"
 dependencies = []
 
 [project.scripts]

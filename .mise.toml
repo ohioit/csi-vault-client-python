@@ -5,6 +5,6 @@ PROJECT_NAME = "{{ config_root | basename }}"
 python.uv_venv_auto = "create|source"
 
 [tools]
-python = "3.14"
+python = "3.15.2"
 "uv" = "0.13.6"
 "aqua:casey/just" = "1.59.0" # required:template
