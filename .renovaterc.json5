@@ -1,5 +1,5 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: [":semanticCommits"],
+  extends: [":semanticCommits", "github>ohioit/renovate-presets#2.1.0"],
   packageRules: []
 }
