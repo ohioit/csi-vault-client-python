@@ -1,6 +1,6 @@
 [project]
 name = "csi-vault-client"
-version = "0.1.6"
+version = "1.0.0"
 description = "In-memory Ansible vault-id password agent and client"
 readme = "README.md"
 # Development and CI run on 3.15 (see .mise/config.toml / ci.yml). The runtime code is
