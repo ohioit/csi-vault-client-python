@@ -209,7 +209,7 @@ wheels = [
 
 [[package]]
 name = "csi-vault-client"
-version = "0.1.6"
+version = "1.0.0"
 source = { editable = "." }
 
 [package.dev-dependencies]
