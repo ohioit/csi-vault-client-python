@@ -1,48 +1,102 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - ".release-please-manifest.json"
+  pull_request:
+    branches:
+      - main
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  # Stop `mise run` installing every declared tool, not just the job's `tools`.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
-  quality:
-    runs-on: ubuntu-latest
+  checks:
+    name: ${{ matrix.name }}
+    if: >-
+      ${{ !(startsWith(github.head_ref, 'release-please--')
+      && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ruff
+            task: lint:ruff
+            tools: python uv
+          - name: Actionlint
+            task: lint:actionlint
+            tools: aqua:rhysd/actionlint
+          - name: Zizmor
+            task: lint:zizmor
+            tools: aqua:zizmorcore/zizmor
+          - name: Mypy
+            task: typecheck
+            tools: python uv
+          - name: Pytest
+            task: test
+            tools: python uv
+          - name: Zipapp on supported Pythons
+            task: test:compat
+            tools: python uv
+          - name: Security
+            task: security
+            tools: python uv
+          - name: Build
+            task: build:smoke
+            tools: python uv
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        # v6
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.14" # Sync with mise.toml python version
+          persist-credentials: false
 
-      # - name: Setup Python
-      #   uses: actions/setup-python@v5
-      #   with:
-      #     python-version: "3.14"
+      - name: Setup Mise
+        uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          experimental: true
+          install_args: --locked ${{ matrix.tools }}
 
-      - name: Install dependencies
-        run: uv sync --group dev
+      - name: Run ${{ matrix.task }}
+        env:
+          # zizmor's online audits query the GitHub API
+          GH_TOKEN: ${{ matrix.task == 'lint:zizmor' && github.token || '' }}
+          TASK: ${{ matrix.task }}
+        run: mise run "$TASK"
 
-      - name: Ruff lint
-        run: uv run ruff check .
+  status:
+    if: ${{ !cancelled() }}
+    name: Build Success
+    needs:
+      - checks
+    runs-on: ubuntu-26.04
+    permissions: {}
+    steps:
+      # cancelled counts as failed: !cancelled() above still runs this job when
+      # individual needs were cancelled but the run was not, and a required job
+      # that never reached a verdict must not clear the merge gate.
+      - name: Any jobs failed?
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          exit 1
 
-      - name: Ruff format check
-        run: uv run ruff format --check .
-
-      - name: Mypy
-        run: uv run mypy src tests
-
-      - name: Pytest
-        run: uv run pytest
-
-      - name: Bandit
-        run: uv run bandit -q -r src
-
-      - name: pip-audit
-        run: uv run pip-audit --skip-editable
+      - name: All jobs passed or skipped?
+        if: ${{ !(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+        run: |
+          echo "All jobs passed or skipped"

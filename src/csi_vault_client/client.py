@@ -1,9 +1,9 @@
 """Ansible vault-id client resolution.
 
 Ansible runs the client script once per vault identity as
-``vault-client.py --vault-id <label>`` and uses stdout as that identity's
-password. (Ansible treats any executable whose name ends in ``-client.py`` as
-a vault client script.)
+``vault-client.pyz --vault-id <label>`` and uses stdout as that identity's
+password. (Ansible treats any executable whose name ends in ``-client``, before
+any extension, as a vault client script.)
 
 The password is resolved without ever touching disk:
 

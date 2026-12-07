@@ -1,17 +1,16 @@
 [project]
 name = "csi-vault-client"
-version = "0.1.0"
+version = "0.1.6"
 description = "In-memory Ansible vault-id password agent and client"
 readme = "README.md"
-# Development and CI run on 3.14 (see .mise.toml / ci.yml). The runtime code is
+# Development and CI run on 3.15 (see .mise/config.toml / ci.yml). The runtime code is
 # also written to run on the older `python3` Ansible may invoke in a
 # devcontainer -- see "Runtime compatibility" in the README.
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.15,<3.16"
 dependencies = []
 
 [project.scripts]
-vault-agent = "csi_vault_client.agent:main"
-vault-client = "csi_vault_client.client:main"
+vault-client = "csi_vault_client.cli:main"
 
 [dependency-groups]
 dev = [
@@ -31,12 +30,13 @@ build-backend = "hatchling.build"
 packages = ["src/csi_vault_client"]
 
 [tool.pytest.ini_options]
-addopts = "-v --maxfail=1 --disable-warnings --cov=src --cov-report=term-missing --cov-fail-under=90"
+addopts = "-v --maxfail=1 --disable-warnings --cov=src --cov=scripts --cov-report=term-missing --cov-fail-under=100"
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 
 [tool.ruff]
 line-length = 80
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.format]
 quote-style = "double"
@@ -49,15 +49,15 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests use throwaway fake passwords as literals; not real hardcoded secrets.
-"tests/**" = ["S105", "S106"]
+"tests/**" = ["S105", "S106", "S603"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["csi_vault_client"]
+known-first-party = ["csi_vault_client", "build_zipapp"]
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.15"
 strict = true
-mypy_path = "src"
+mypy_path = "src:scripts"
 warn_unused_configs = true
 warn_unreachable = true
 show_error_codes = true

@@ -1,0 +1,88 @@
+# https://mise.jdx.dev/configuration.html
+[env]
+PROJECT_NAME = "{{ config_root | basename }}"
+
+[settings]
+locked = true
+python.uv_venv_auto = "create|source"
+
+[tools]
+python = "3.15"
+"uv" = "0.13.6"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:zizmorcore/zizmor" = "1.31.1"
+
+[tasks.init]
+description = "Bootstrap the project environment and install development dependencies"
+run = "uv sync --locked --group dev"
+
+[tasks.fmt]
+description = "Run Ruff formatter in-place"
+run = "uv run --locked ruff format ."
+
+[tasks.lint]
+description = "Run every linter"
+depends = ["lint:*"]
+
+[tasks."lint:ruff"]
+description = "Check lint rules and formatting without changing files"
+run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]
+
+[tasks."lint:actionlint"]
+description = "Lint GitHub Actions workflows"
+run = "actionlint -color -shellcheck="
+
+[tasks."lint:zizmor"]
+description = "Audit GitHub Actions workflows for security issues"
+run = "zizmor --color=always --no-progress .github"
+
+[tasks.typecheck]
+description = "Run static type checks"
+run = "uv run --locked mypy src tests scripts"
+
+[tasks.test]
+description = "Execute test suite"
+run = "uv run --locked pytest"
+
+# The zipapp runs under whatever `python3` a consumer has, so exercise it on every
+# version the README promises.
+[tasks."test:compat"]
+description = "Run the zipapp's end-to-end tests on every supported Python"
+run = """
+set -e
+for version in 3.9 3.10 3.11 3.12 3.13 3.14 3.15; do
+  echo "==> Python $version"
+  uv python install "$version"
+  ZIPAPP_TEST_PYTHON="$(uv python find --managed-python "$version")" uv run --locked pytest tests/test_zipapp.py --no-cov
+done
+"""
+
+[tasks.security]
+description = "Run security checks against source and dependencies"
+run = ["uv run --locked bandit -q -r src scripts", "uv run --locked pip-audit --skip-editable"]
+
+[tasks.build]
+description = "Build the single-file release artifact (dist/vault-client.pyz)"
+run = "uv run --no-project --python .venv python scripts/build_zipapp.py"
+
+[tasks."build:smoke"]
+description = "Build the release artifact and check that it runs"
+depends = ["build"]
+run = "dist/vault-client.pyz status"
+
+# `run` steps go one at a time and stop at the first failure; `depends` would
+# run these in parallel and interleave their output.
+[tasks.check]
+description = "Full local quality gate: everything CI runs"
+run = [
+  { task = "lint" },
+  { task = "typecheck" },
+  { task = "test" },
+  { task = "test:compat" },
+  { task = "security" },
+  { task = "build:smoke" },
+]
+
+[tasks.check-no-test]
+description = "Full local quality gate without running tests"
+run = [{ task = "lint" }, { task = "typecheck" }, { task = "security" }]
