@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.1.0](https://github.com/ohioit/csi-vault-client-python/compare/1.0.0...1.1.0) (2026-12-08)
+
+
+### Features
+
+* **deps:** update dependency filelock (4.2.12 ➔ 4.3.0) [security] ([#66](https://github.com/ohioit/csi-vault-client-python/issues/66)) ([f47ae09](https://github.com/ohioit/csi-vault-client-python/commit/f47ae0984ca3738d083a83f42884b3a0085d4ce8))
+
+
+### Bug Fixes
+
+* **deps:** update dependency ruff (0.17.3 ➔ 0.17.6) ([#61](https://github.com/ohioit/csi-vault-client-python/issues/61)) ([970a575](https://github.com/ohioit/csi-vault-client-python/commit/970a575bdb70ebdaa223c62ee7611da291f10374))
+
+
+### Continuous Integration
+
+* **github-action:** update action actions/create-github-app-token (v3.3.0 ➔ v3.4.0) ([#69](https://github.com/ohioit/csi-vault-client-python/issues/69)) ([04e68b7](https://github.com/ohioit/csi-vault-client-python/commit/04e68b700a35d4548bc23908c957a83a6e5e6d4b))
+* **github-action:** update action jdx/mise-action (v5.2.4 ➔ v5.5.0) ([#70](https://github.com/ohioit/csi-vault-client-python/issues/70)) ([509be8e](https://github.com/ohioit/csi-vault-client-python/commit/509be8ef4519907dad7b7c2721026403c14a0ca4))
+
+
+### Miscellaneous Chores
+
+* **deps:** lock file maintenance ([#64](https://github.com/ohioit/csi-vault-client-python/issues/64)) ([dc4b8b7](https://github.com/ohioit/csi-vault-client-python/commit/dc4b8b70d93055e21126d444e92aef917616bf67))
+* **mise:** update tool aqua:zizmorcore/zizmor (1.31.1 ➔ 1.33.1) ([#68](https://github.com/ohioit/csi-vault-client-python/issues/68)) ([4ae2de0](https://github.com/ohioit/csi-vault-client-python/commit/4ae2de05346e3c127cf977db85698ab152e97fa8))
+* **mise:** update tool uv (0.13.6 ➔ 0.13.13) ([#60](https://github.com/ohioit/csi-vault-client-python/issues/60)) ([f1f5685](https://github.com/ohioit/csi-vault-client-python/commit/f1f56856ba44008f51cfe6a715835a8d2dec6077))
+
 ## [1.0.0](https://github.com/ohioit/csi-vault-client-python/compare/v0.1.6...1.0.0) (2026-12-07)
 
 
