@@ -161,12 +161,13 @@ never sees it.
 # Only try the secret whose id matches the encrypted data's id.
 ANSIBLE_VAULT_ID_MATCH = true
 
-# One entry per vault-id your project uses. Each points Ansible at the file mise
-# installed; Ansible needs a real path here and doesn't search PATH. The `if`
-# keeps mise from failing on a fresh clone, before the tool is installed.
-[env.ANSIBLE_VAULT_IDENTITY_LIST]
-tools = true
-value = """{% set t = 'github:ohioit/csi-vault-client-python' %}{% if tools[t] %}dev@{{ tools[t].path }}/vault-client.pyz,prod@{{ tools[t].path }}/vault-client.pyz{% endif %}"""
+# Full path to the vault-client.pyz that mise installed. Ansible needs a real
+# path and doesn't search PATH (a mise shim won't do either). The `if` keeps
+# mise from failing on a fresh clone, before the tool is installed.
+VAULT_CLIENT = { value = "{% set t = tools['github:ohioit/csi-vault-client-python'] %}{% if t %}{{ t.path }}/vault-client.pyz{% endif %}", tools = true }
+
+# One entry per vault-id your project uses.
+ANSIBLE_VAULT_IDENTITY_LIST = { value = "dev@{{ env.VAULT_CLIENT }},prod@{{ env.VAULT_CLIENT }}", tools = true }
 
 [tasks.vault]
 description = "Prompt for each vault identity and cache it in memory for this session"
@@ -180,6 +181,15 @@ run = "vault-client.pyz status"
 description = "Wipe cached vault passwords from memory"
 run = "vault-client.pyz stop"
 ```
+
+Both variables need `tools = true`. mise fills in ordinary `[env]` entries
+before it resolves tools, so `tools[...]` isn't defined yet. `tools = true`
+delays an entry until after that. `ANSIBLE_VAULT_IDENTITY_LIST` needs it too,
+because it uses `VAULT_CLIENT`, which only exists in that later pass.
+
+Until the tool is installed, the list is `dev@,prod@`. Run `mise run vault` or
+`mise install` to fill it in. `$VAULT_CLIENT status` checks the exact file
+Ansible will call.
 
 ### 2. Authenticate to GitHub
 
