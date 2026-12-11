@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.0](https://github.com/ohioit/csi-vault-client-python/compare/1.1.0...2.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **renovate-config:** Update config ohioit/renovate-presets (2.1.0 ➔ 3.0.0) ([#74](https://github.com/ohioit/csi-vault-client-python/issues/74))
+
+### Documentation
+
+* **readme:** simplify mise vault identity list config ([#72](https://github.com/ohioit/csi-vault-client-python/issues/72)) ([f60a11a](https://github.com/ohioit/csi-vault-client-python/commit/f60a11a6214e967ba32634dc6389be6ed13fa3f4))
+
+
+### Continuous Integration
+
+* **github-action:** update action jdx/mise-action (v5.5.0 ➔ v5.6.0) ([#73](https://github.com/ohioit/csi-vault-client-python/issues/73)) ([a9e27bb](https://github.com/ohioit/csi-vault-client-python/commit/a9e27bb97417bcd82f6e134e3113809d1859c18f))
+
+
+### Miscellaneous Chores
+
+* **renovate-config:** Update config ohioit/renovate-presets (2.1.0 ➔ 3.0.0) ([#74](https://github.com/ohioit/csi-vault-client-python/issues/74)) ([85c648f](https://github.com/ohioit/csi-vault-client-python/commit/85c648f525fd98231433001efb4b37a627eaaefb))
+
 ## [1.1.0](https://github.com/ohioit/csi-vault-client-python/compare/1.0.0...1.1.0) (2026-12-08)
 
 
