@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.0.0](https://github.com/ohioit/csi-vault-client-python/compare/1.1.0...2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **renovate-config:** Update config ohioit/renovate-presets (2.1.0 ➔ 3.0.0) ([#74](https://github.com/ohioit/csi-vault-client-python/issues/74))
+
+### Bug Fixes
+
+* **deps:** update dependency ruff (0.17.6 ➔ 0.17.7) ([#78](https://github.com/ohioit/csi-vault-client-python/issues/78)) ([960dd23](https://github.com/ohioit/csi-vault-client-python/commit/960dd235c22cb33105fa6d037fcec3792d2d790f))
+
+
+### Documentation
+
+* **readme:** simplify mise vault identity list config ([#72](https://github.com/ohioit/csi-vault-client-python/issues/72)) ([f60a11a](https://github.com/ohioit/csi-vault-client-python/commit/f60a11a6214e967ba32634dc6389be6ed13fa3f4))
+
+
+### Continuous Integration
+
+* **github-action:** update action googleapis/release-please-action (v5.0.0 ➔ v5.0.2) ([#76](https://github.com/ohioit/csi-vault-client-python/issues/76)) ([9bf0a2f](https://github.com/ohioit/csi-vault-client-python/commit/9bf0a2fd3b147a8c185edd936dd4ce7b1893f2b1))
+* **github-action:** update action jdx/mise-action (v5.5.0 ➔ v5.6.0) ([#73](https://github.com/ohioit/csi-vault-client-python/issues/73)) ([a9e27bb](https://github.com/ohioit/csi-vault-client-python/commit/a9e27bb97417bcd82f6e134e3113809d1859c18f))
+* **github-action:** update action jdx/mise-action (v5.6.0 ➔ v5.6.1) ([#80](https://github.com/ohioit/csi-vault-client-python/issues/80)) ([d17fd08](https://github.com/ohioit/csi-vault-client-python/commit/d17fd083cd47323a46dc112297109d5866c2c7e4))
+
+
+### Miscellaneous Chores
+
+* **deps:** lock file maintenance ([#79](https://github.com/ohioit/csi-vault-client-python/issues/79)) ([593a163](https://github.com/ohioit/csi-vault-client-python/commit/593a1632731c3e547b5c0015c296805e737c9b6d))
+* **renovate-config:** Update config ohioit/renovate-presets (2.1.0 ➔ 3.0.0) ([#74](https://github.com/ohioit/csi-vault-client-python/issues/74)) ([85c648f](https://github.com/ohioit/csi-vault-client-python/commit/85c648f525fd98231433001efb4b37a627eaaefb))
+
 ## [1.1.0](https://github.com/ohioit/csi-vault-client-python/compare/1.0.0...1.1.0) (2026-12-08)
 
 
